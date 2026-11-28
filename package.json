@@ -1,0 +1,12 @@
+{
+  "name": "saylint",
+  "version": "1.0.0",
+  "description": "Check a script for how a text-to-speech or voiceover engine will read it: numbers, money, dates, symbols, Arabic digits, pacing. Offline, zero dependencies.",
+  "main": "saylint.js",
+  "bin": { "saylint": "cli.js" },
+  "files": ["saylint.js", "cli.js", "index.html", "app.js", "README.md", "LICENSE"],
+  "scripts": { "test": "node test.js" },
+  "keywords": ["tts", "text-to-speech", "voiceover", "narration", "script", "arabic", "accessibility", "offline", "cli", "lint"],
+  "license": "MIT",
+  "engines": { "node": ">=14" }
+}
