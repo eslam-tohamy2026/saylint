@@ -159,7 +159,7 @@ speak-and-transcribe-back flow is the honest complement.
 node test.js
 ```
 
-131 assertions covering every rule, the false positives that matter (`3 apples` stays, plain Arabic stays, a date is not a file path, `no.` is not "number", `twenty-one` is not a repeated word, `Ph.D.` is not a missing space) and the round trip: the spoken version rescans clean of high-severity findings. The suite also smoke-tests the CLI: `--version`, bad `--fail-on` / `--wpm` values, exit codes, `--json`, `--ssml` and `--lexicon`.
+135 assertions covering every rule, the false positives that matter (`3 apples` stays, plain Arabic stays, a date is not a file path, `no.` is not "number", `twenty-one` is not a repeated word, `Ph.D.` is not a missing space) and the round trip: the spoken version rescans clean of high-severity findings. The suite also smoke-tests the CLI: `--version`, bad `--fail-on` / `--wpm` values, exit codes, `--json`, `--ssml` and `--lexicon`.
 
 ## Changelog
 
