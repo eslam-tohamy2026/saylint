@@ -4,8 +4,9 @@
   var $ = function (id) { return document.getElementById(id); };
   var script = $('script'), spokenEl = $('spoken'), findingsEl = $('findings');
   var statsEl = $('stats'), pacingEl = $('pacing'), pacingList = $('pacinglist'), legend = $('legend');
-  var wpmEl = $('wpm'), maxEl = $('maxline');
-  var last = null, timer = null;
+  var wpmEl = $('wpm'), maxEl = $('maxline'), maxSentEl = $('maxsent');
+  var lexEl = $('lexicon'), ssmlEl = $('ssml');
+  var last = null, timer = null, filter = 'all';
 
   var SAMPLE = [
     'Magamarat al-Dinosaurat: an Arabic activity book for kids.',
@@ -14,6 +15,8 @@
     'We shipped 12,000 copies since 2024-03-01, and 3/4/2026 was our best day.',
     'Orders arrive in 5-7 days. Call 01012345678 or write to hello@example.com.',
     'Read the README.md before you print, e.g. at 9:30 every morning.',
+    'Version 2.3.1 lands on Nov 22, 2026. I read the draft and will read it again.',
+    'Meet Dr. Patel at 9:30am, or call 010-1234-5678.',
     '',
     'فيديو مغامرات الديناصورات فيه ٧ مقاطع، وكل مقطع ٢٥ ثانية تقريبًا.',
     'السعر ٥٠ جنيه بس، والتوصيل في ٣ أيام.'
@@ -51,22 +54,45 @@
     return li;
   }
 
+  function parseLexicon() {
+    var out = {};
+    lexEl.value.split('\n').forEach(function (line) {
+      var parts = line.split(/\s*[=>]\s*/);
+      if (parts.length >= 2 && parts[0].trim() && parts[1].trim()) out[parts[0].trim()] = parts.slice(1).join(' ').trim();
+    });
+    return out;
+  }
+
   function render() {
     var text = script.value;
     var result = SayLint.scan(text, {
       wpm: parseInt(wpmEl.value, 10) || 150,
-      maxLineSeconds: parseInt(maxEl.value, 10) || 0
+      maxLineSeconds: parseInt(maxEl.value, 10) || 0,
+      maxSentenceWords: parseInt(maxSentEl.value, 10) || 0,
+      lexicon: parseLexicon()
     });
     last = result;
 
     statsEl.textContent = '';
     statsEl.appendChild(chip(result.stats.words, 'words'));
     statsEl.appendChild(chip(fmtTime(result.stats.seconds), 'read time'));
+    statsEl.appendChild(chip(result.stats.sentences.count, 'sentences'));
+    if (result.stats.language !== 'unknown') statsEl.appendChild(chip(result.stats.language, 'language'));
     statsEl.appendChild(chip(result.counts.high, 'must fix', 'high'));
     statsEl.appendChild(chip(result.counts.medium, 'likely odd', 'med'));
     statsEl.appendChild(chip(result.counts.low, 'style', 'low'));
 
+    var counts = { all: result.findings.length, high: result.counts.high,
+      medium: result.counts.medium, low: result.counts.low };
+    var labels = { all: 'All', high: 'Must fix', medium: 'Likely odd', low: 'Style' };
+    document.querySelectorAll('#filters .fbtn').forEach(function (b) {
+      var k = b.getAttribute('data-filter');
+      b.textContent = labels[k] + ' (' + counts[k] + ')';
+      b.classList.toggle('on', filter === k);
+    });
+
     findingsEl.textContent = '';
+    var shown = result.findings.filter(function (f) { return filter === 'all' || f.severity === filter; });
     if (!text.trim()) {
       var empty = document.createElement('li');
       empty.className = 'empty';
@@ -81,11 +107,20 @@
       var p2 = document.createElement('div'); p2.textContent = 'Nothing to fix. This reads clean.';
       clean.appendChild(b2); clean.appendChild(p2);
       findingsEl.appendChild(clean);
+    } else if (!shown.length) {
+      var none = document.createElement('li');
+      none.className = 'empty';
+      var p3 = document.createElement('div'); p3.textContent = 'Nothing at this level. Try another filter.';
+      none.appendChild(p3);
+      findingsEl.appendChild(none);
     } else {
-      result.findings.forEach(function (f) { findingsEl.appendChild(findingNode(f)); });
+      shown.forEach(function (f) { findingsEl.appendChild(findingNode(f)); });
     }
 
     spokenEl.value = text.trim() ? result.spoken : '';
+    ssmlEl.value = text.trim() ? SayLint.toSSML(text, {
+      wpm: parseInt(wpmEl.value, 10) || 150, lexicon: parseLexicon()
+    }) : '';
     var over = result.stats.overBudget;
     pacingEl.hidden = !over.length;
     pacingList.textContent = '';
@@ -131,10 +166,24 @@
   script.addEventListener('input', schedule);
   wpmEl.addEventListener('input', schedule);
   maxEl.addEventListener('input', schedule);
+  maxSentEl.addEventListener('input', schedule);
+  lexEl.addEventListener('input', schedule);
+  document.querySelectorAll('#filters .fbtn').forEach(function (b) {
+    b.addEventListener('click', function () { filter = b.getAttribute('data-filter'); render(); });
+  });
   $('load-sample').addEventListener('click', function () { script.value = SAMPLE; render(); script.focus(); });
   $('clear').addEventListener('click', function () { script.value = ''; render(); script.focus(); });
   $('copy').addEventListener('click', function () { copy(spokenEl.value, this); });
+  $('copy-ssml').addEventListener('click', function () { copy(ssmlEl.value, this); });
   $('report').addEventListener('click', function () { copy(report(), this); });
+  $('report-dl').addEventListener('click', function () {
+    var blob = new Blob([report()], { type: 'text/markdown;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'saylint-report.md';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); document.body.removeChild(a); }, 0);
+  });
   $('download').addEventListener('click', function () {
     var blob = new Blob([spokenEl.value], { type: 'text/plain;charset=utf-8' });
     var a = document.createElement('a');
